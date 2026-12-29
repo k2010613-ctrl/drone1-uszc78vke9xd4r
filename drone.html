@@ -39,9 +39,12 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--cone);outline
 #title nav a[href="#yuran"]{grid-column:1/-1;justify-self:center;width:calc((100% - clamp(26px,9vw,56px))/2)}
 #title nav a:active{background:rgba(40,100,170,.7)}
 #title nav a:focus-visible{outline:4px solid #ffd27a;outline-offset:3px}
-#title nav.go a{opacity:.45;transition:opacity .4s}#title nav.go a.on{opacity:1}
+#title nav.picked a{opacity:.45;transition:opacity .4s}#title nav.picked a.on{opacity:1}
 #title a.hit{animation:hit .5s}
 #title a.hit::after{content:"";position:absolute;inset:0;border-radius:3px;border:2px solid #ffe2ae;animation:ring .7s forwards}
+#title nav.picked:has(a[href="#yuran"].on) a{opacity:1}#title nav.picked a.bl,#title nav.picked a.br{opacity:1;pointer-events:none;animation:bl .95s cubic-bezier(.5,.02,.75,.5) forwards}#title nav.picked a.br{animation-name:br}
+@keyframes bl{0%{transform:none}12%{transform:translateX(-3px) rotate(-3deg)}22%{transform:translateX(-1px) rotate(1.5deg)}34%{transform:translateX(-9px) rotate(-7deg)}75%{opacity:1}100%{transform:translate(-78vw,-9vh) rotate(-64deg);opacity:0}}
+@keyframes br{0%{transform:none}12%{transform:translateX(3px) rotate(3deg)}22%{transform:translateX(1px) rotate(-1.5deg)}34%{transform:translateX(9px) rotate(7deg)}75%{opacity:1}100%{transform:translate(78vw,-9vh) rotate(64deg);opacity:0}}
 @keyframes hit{25%{transform:translateY(3px)}60%{transform:translateY(-1px)}}
 @keyframes ring{to{transform:scale(1.12,1.22);opacity:0}}
 @media(orientation:landscape) and (max-height:560px){#title .in{grid-template-rows:auto minmax(96px,1fr) auto 6%;padding-top:14px}#title h1{font-size:min(7.4vw,46px)}#title nav{margin-top:0;grid-template-columns:repeat(3,1fr);width:min(100%,500px);gap:22px}#title nav a[href="#yuran"]{grid-column:auto;width:100%}}
@@ -1583,17 +1586,21 @@ function make(T){
   const s=document.getElementById('dspot').getBoundingClientRect();sz=Math.min(s.width*.24,s.height*.46,118);home.copy(toW(s.left+s.width/2-r.left,s.top+s.height*.52-r.top));cam.position.set(3,46,88);cam.lookAt(4,a>1.2?12:19.5,0);targets()}
  const ease=k=>k<.5?2*k*k:1-(2-2*k)**2/2;
 function land(a,done){ // ふわふわ漂う→箱の真上→着陸→一拍→開始
-  const r=el.getBoundingClientRect(),q=a.getBoundingClientRect(),ls=q.width*.86/2.9,end=toW(q.left+q.width/2-r.left,q.top-r.top);end.y+=(FOOT+.09)*ls;const A=D.position.clone(),dir=Math.sign(end.x-A.x)||1,over=end.clone();over.y+=Math.max(26,ls*.9);const d=over.clone().sub(A);
-  const at=(k,x,y)=>new T.Vector3(A.x+d.x*x,A.y+d.y*k+y,0),cu=new T.CatmullRomCurve3([A,at(.08,-.16,10),at(.36,.42,4),at(.62,1.22,0),at(.84,.86,3),over],false,'centripetal');cu.arcLengthDivisions=300;fly={cu,dir,end,over,ls,t:0,a,done,hit:0,out:0,vx:0,px:A.x}}
+  const r=el.getBoundingClientRect(),q=a.getBoundingClientRect(),ls=q.width*.86/2.9,end=toW(q.left+q.width/2-r.left,q.top-r.top);end.y+=(FOOT+.09)*ls;const A=D.position.clone(),dir=Math.sign(end.x-A.x)||1,over=end.clone();over.y+=Math.max(26,ls*.9);
+  // 遊覧だけ：実技と筆記の間で止まり、吹き下ろしで2つを左右へ飛ばしてから降りる
+  const bl=a.hash==='#yuran'?[...a.parentNode.children].filter(e=>e!==a):null;if(bl){const p=bl[0].getBoundingClientRect(),w=bl[1].getBoundingClientRect();over.copy(toW((p.left+w.right)/2-r.left,p.top-r.top));over.y+=(FOOT+.3)*ls}
+  const d=over.clone().sub(A);
+  const at=(k,x,y)=>new T.Vector3(A.x+d.x*x,A.y+d.y*k+y,0),cu=new T.CatmullRomCurve3([A,at(.08,-.16,10),at(.36,.42,4),at(.62,1.22,0),at(.84,.86,3),over],false,'centripetal');cu.arcLengthDivisions=300;fly={cu,dir,end,over,ls,bl,th:bl?1.25:0,t:0,a,done,hit:0,out:0,vx:0,px:A.x}}
  const T1=2.3,T2=.9,T3=.75;
   function tick(dt,t){
-  let tx=TILT,ry=YAW,rz2=0,sc1=sz;
+  let wash=0,tx=TILT,ry=YAW,rz2=0,sc1=sz;
   if(fly){const f=fly;f.t+=dt;sc1=sz+(f.ls-sz)*ease(Math.min(1,f.t/T1));if(f.t<T1){const k=ease(f.t/T1);D.position.copy(f.cu.getPointAt(k));const w=Math.sin(k*Math.PI);D.position.y+=Math.sin(t*3.1)*5*w;if(dt>0)f.vx+=((D.position.x-f.px)/dt-f.vx)*Math.min(1,dt*7);f.px=D.position.x;rz2=-Math.max(-.32,Math.min(.32,f.vx*.0022))+Math.sin(t*2.3)*.05*w;ry=YAW+f.dir*.3*w}
-   else if(f.t<T1+T2){const k=(f.t-T1)/T2,e=ease(k);D.position.lerpVectors(f.over,f.end,e);D.position.x+=Math.sin(k*6.283)*2.5*(1-k);tx=TILT*(1-.45*e);rz2=Math.sin(k*7)*.04*(1-k)}
-   else{D.position.copy(f.end);tx=TILT*.55;if(!f.hit){f.hit=1;f.a.classList.add('hit')}D.position.y-=Math.sin(Math.min(1,(f.t-T1-T2)/.28)*Math.PI)*3;spin=Math.max(0,spin-dt*1.5);if(f.t>T1+T2+T3&&!f.out){f.out=1;f.done()}}
+   else if(f.t<T1+f.th){const k=(f.t-T1)/f.th;if(!f.bw&&k>.22){f.bw=1;f.bl[0].classList.add('bl');f.bl[1].classList.add('br')}wash=Math.max(0,Math.sin(Math.min(1,k*1.15)*Math.PI));D.position.copy(f.over);D.position.y+=Math.sin(k*9)*3+wash*5;D.position.x+=Math.sin(k*12)*1.6;rz2=Math.sin(k*11)*.045;spin=1+wash*.7}
+   else if(f.t<T1+f.th+T2){const k=(f.t-T1-f.th)/T2,e=ease(k);spin=1;D.position.lerpVectors(f.over,f.end,e);D.position.x+=Math.sin(k*6.283)*2.5*(1-k);tx=TILT*(1-.45*e);rz2=Math.sin(k*7)*.04*(1-k)}
+   else{D.position.copy(f.end);tx=TILT*.55;if(!f.hit){f.hit=1;f.a.classList.add('hit')}D.position.y-=Math.sin(Math.min(1,(f.t-T1-f.th-T2)/.28)*Math.PI)*3;spin=Math.max(0,spin-dt*1.5);if(f.t>T1+f.th+T2+T3&&!f.out){f.out=1;f.done()}}
   }else{D.position.set(home.x+Math.sin(t*.9)*6,home.y+Math.sin(t*1.7)*5,0);rz2=Math.sin(t*.9+1.2)*.05;ry=YAW+Math.sin(t*.5)*.18}
   D.scale.setScalar(sc1);D.rotation.set(tx,0,rz2);B.rotation.y=ry;rot.forEach(([d,s],i)=>d.rotation.z+=s*dt*(3+spin*31));led.forEach((l,i)=>l.visible=spin<.2||(t*1.6+(i%2)*.5)%1<.6);
-  for(let i=0;i<MN;i++){const m=ms[i],y=(m[1]+t*.008*m[2])%1;mo2[i*3]=(m[0]-.5)*W0*1.1+Math.sin(t*.35*m[2]+m[3])*22;mo2[i*3+1]=(y-.5)*H0;mo2[i*3+2]=-40}mg.attributes.position.needsUpdate=true;motes.material.opacity=.34+.12*Math.sin(t*.9);
+  for(let i=0;i<MN;i++){const m=ms[i],y=(m[1]+t*.008*m[2])%1;{const x=(m[0]-.5)*W0*1.1+Math.sin(t*.35*m[2]+m[3])*22;m[4]=(m[4]||0)*Math.exp(-dt*1.6)+wash*dt*620*m[2]*(x<0?-1:1);mo2[i*3]=x+m[4]}mo2[i*3+1]=(y-.5)*H0;mo2[i*3+2]=-40}mg.attributes.position.needsUpdate=true;motes.material.opacity=.34+.12*Math.sin(t*.9);
   if(n<SAMPLES)sample();const O=outM.uniforms;O.t.value=ACC.texture;O.b.value=B2.texture;O.tm.value=t;O.as.value=W0/H0;R.setRenderTarget(null);R.clear();pass(outM,null);R.clearDepth();R.render(ds,dc)}
  function loop(n){if(!on)return;raf=requestAnimationFrame(loop);const raw=n-last,dt=Math.min(.05,raw/1000||.016);last=n;if(!lite&&raw<900&&!fly){slow=slow*.9+raw*.1;if(++fr>14&&slow>55){lite=1;R.setPixelRatio(1);R.setSize(W0,H0,false);targets()}}t0+=dt;tick(dt,t0)}
  return{start(){on=true;fly=null;spin=1;if(!A||W0!==el.clientWidth||H0!==el.clientHeight)size();cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(loop);tick(0,t0)},stop(){on=false;cancelAnimationFrame(raf)},size,land,step(s){for(let i=0;i<s*30;i++)tick(1/30,t0+=1/30)},get busy(){return !!fly},get n(){return n},dirty:()=>Math.abs(W0-el.clientWidth)>1||Math.abs(H0-el.clientHeight)>1,pause(){on=false;cancelAnimationFrame(raf)},cut(){if(fly&&!fly.out){fly.out=1;fly.done()}}}}
@@ -1613,7 +1620,7 @@ function route(){const h=location.hash,j=h==='#jitsugi',k=h==='#hikki',y=h==='#y
  const nv=document.querySelector('#title nav');nv.className='';nv.querySelectorAll('a').forEach(a=>a.className='');$('title').hidden=j||k||y;j||k||y?TitleScene.hide():TitleScene.show();if(y){$('yu').hidden=false;if(window.Yuran)Yuran.show();else if(!ys){ys=1;setTimeout(loadY,60)}}else{window.Yuran?Yuran.hide():$('yu').hidden=true}$('hikki').hidden=!k;$('app').hidden=!j;document.title=names[h]||'ドローン訓練';
  if(j&&!st){st=1;setTimeout(load,60)}
  setTimeout(()=>{window.__stop=location.hash!=='#jitsugi';if(j)dispatchEvent(new Event('resize'))},j?0:150)}
-document.querySelectorAll('#title nav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const n=a.parentNode;if(!n.className){n.className='go';a.className='on'}TitleScene.pick(a,()=>location.hash=a.getAttribute('href'))}));
+document.querySelectorAll('#title nav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const n=a.parentNode;if(!n.className){n.className='picked';a.className='on'}TitleScene.pick(a,()=>location.hash=a.getAttribute('href'))}));
 $('gohome').onclick=()=>location.hash='';
 addEventListener('hashchange',route);route()}
 </script>
